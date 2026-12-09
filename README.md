@@ -77,7 +77,7 @@ automatic release. GitHub Actions must be available on the repository.
 
 ## macOS installer and updates
 
-From the release after 0.3.0, macOS has one installer: `ITSDU-Mac-{version}-universal-Installer.dmg`.
+From 0.3.1, macOS has one installer: `ITSDU-Mac-{version}-universal-Installer.dmg`.
 It runs natively on both Intel and Apple silicon Macs, so there is no chip to pick.
 It replaces the earlier Intel-only `x64` `.dmg` and Apple-silicon-only `arm64` `.pkg`,
 which made it easy to download the wrong file. The universal `.dmg` is roughly twice the
