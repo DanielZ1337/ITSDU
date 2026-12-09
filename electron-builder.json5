@@ -25,15 +25,18 @@
   files: ['dist', 'dist-electron'],
   mac: {
     target: [
+      // The one installer people download: a universal dmg that runs natively on Intel and Apple
+      // silicon, so there is no chip to pick and no wrong file to grab. ~2x the size of a
+      // single-arch build, which is the price of not being able to get it wrong.
       {
         target: 'dmg',
-        arch: ['x64']
+        arch: ['universal']
       },
-      {
-        target: 'pkg',
-        arch: ['arm64']
-      },
-      // electron-updater on macOS updates from zip archives; dmg/pkg alone cannot auto-update.
+      // electron-updater on macOS updates from zip archives, never from the dmg. Keep these
+      // per-arch so updates stay single-arch sized: MacUpdater picks the arm64 zip on Apple
+      // silicon (including Rosetta) and drops arm64 files on Intel. Do not rename them: the
+      // differential download finds the previous version's blockmap by swapping the version in
+      // this exact file name. tests/mac-release-assets.test.ts pins this behaviour.
       {
         target: 'zip',
         arch: ['x64', 'arm64']
