@@ -75,6 +75,30 @@ gh workflow run release.yml --ref main -f version=0.3.0
 The manual run uses the same verification and existing tag-safety checks as the
 automatic release. GitHub Actions must be available on the repository.
 
+## macOS installer and updates
+
+From 0.3.1, macOS has one installer: `ITSDU-Mac-{version}-universal-Installer.dmg`.
+It runs natively on both Intel and Apple silicon Macs, so there is no chip to pick.
+It replaces the earlier Intel-only `x64` `.dmg` and Apple-silicon-only `arm64` `.pkg`,
+which made it easy to download the wrong file. The universal `.dmg` is roughly twice the
+size of a single-chip build (about 250 MB instead of 125 MB).
+
+Updates still come from the per-chip `ITSDU-Mac-{version}-x64-Installer.zip` and
+`ITSDU-Mac-{version}-arm64-Installer.zip` listed in `latest-mac.yml`. electron-updater
+picks the arm64 zip on Apple silicon and the x64 zip on Intel, so updates stay small.
+After its first update a universal install becomes a single-chip install for that Mac.
+Keep those zip names as they are: differential updates find the previous version's
+blockmap by file name. `tests/mac-release-assets.test.ts` pins both rules, and the
+release workflow checks the built `.dmg` contains both architectures.
+
+Downloads table for the release notes:
+
+| Platform | File |
+| --- | --- |
+| Windows | `ITSDU-Windows-{version}-Setup.exe` |
+| macOS (Intel and Apple silicon) | `ITSDU-Mac-{version}-universal-Installer.dmg` |
+| Linux | `ITSDU-Linux-{version}.AppImage` or `ITSDU-Linux-{version}.deb` |
+
 ## Build
 How to build and run production application:
 

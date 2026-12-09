@@ -246,6 +246,52 @@ jobs:
           VITE_ITSLEARNING_STORE_KEY: ${{ secrets.VITE_ITSLEARNING_STORE_KEY }}
           VITE_ITSLEARNING_OAUTH_STATE: ${{ secrets.VITE_ITSLEARNING_OAUTH_STATE }}
 
+      # The assets are already on the draft release by now, but the release stays a draft until
+      # the publish job runs, so failing here keeps a broken Mac build away from users.
+      - name: Verify macOS installer and update files
+        if: matrix.platform == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(jq -r '.version' package.json)
+          OUT="release/$VERSION"
+          DMG="$OUT/ITSDU-Mac-$VERSION-universal-Installer.dmg"
+
+          if [ ! -f "$DMG" ]; then
+            echo "::error::Missing universal installer $DMG"
+            ls -la "$OUT"
+            exit 1
+          fi
+
+          # Exactly one user-facing Mac installer, so the download site never has to ask which chip.
+          INSTALLERS=$(find "$OUT" -maxdepth 1 \( -name '*.dmg' -o -name '*.pkg' \) | wc -l | tr -d ' ')
+          if [ "$INSTALLERS" != "1" ]; then
+            echo "::error::Expected one Mac installer, found $INSTALLERS"
+            ls -la "$OUT"
+            exit 1
+          fi
+
+          MOUNT=$(mktemp -d)
+          hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MOUNT" > /dev/null
+          ARCHS=$(lipo -archs "$MOUNT/ITSDU.app/Contents/MacOS/ITSDU")
+          hdiutil detach "$MOUNT" > /dev/null
+          echo "Universal app architectures: $ARCHS"
+          if [[ " $ARCHS " != *" x86_64 "* || " $ARCHS " != *" arm64 "* ]]; then
+            echo "::error::Installer app is not universal (archs: $ARCHS)"
+            exit 1
+          fi
+
+          # electron-updater installs from these zips, picked from latest-mac.yml by file name.
+          for ARCH in x64 arm64; do
+            ZIP="ITSDU-Mac-$VERSION-$ARCH-Installer.zip"
+            if [ ! -f "$OUT/$ZIP" ] || ! grep -q "url: $ZIP" "$OUT/latest-mac.yml"; then
+              echo "::error::$ZIP missing from the build or from latest-mac.yml"
+              cat "$OUT/latest-mac.yml"
+              exit 1
+            fi
+          done
+          cat "$OUT/latest-mac.yml"
+
   publish:
     name: Publish release
     needs:
