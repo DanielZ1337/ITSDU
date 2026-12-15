@@ -1,4 +1,4 @@
-import { useAtom } from "jotai";
+import { atom, useAtom, useStore } from "jotai";
 import { useCallback, useEffect, useState } from "react";
 import {
 	type DownloadActivityEntry,
@@ -13,6 +13,11 @@ import {
 } from "@/lib/download-history";
 
 const MAX_ENTRIES = DOWNLOAD_HISTORY_LIMIT;
+// null means history was disabled in this session. Keep the exclusion set in
+// the store so remounting the download drawer cannot restore cleared entries.
+const historyExcludedIdsAtom = atom<ReadonlySet<string> | null>(
+	new Set<string>(),
+);
 
 export function useDownloadActivity() {
 	const [entries, setEntries] = useAtom(downloadActivityAtom);
@@ -52,6 +57,7 @@ export function useDownloadActivity() {
 }
 
 export function useDownloadActivityEvents() {
+	const store = useStore();
 	const [entries, setEntries] = useAtom(downloadActivityAtom);
 	const { settings, isHydrated } = useSettings();
 	const [loaded, setLoaded] = useState(false);
@@ -64,10 +70,22 @@ export function useDownloadActivityEvents() {
 			} catch {
 				/* Storage is optional. */
 			}
+			store.set(historyExcludedIdsAtom, null);
 			setLoaded(false);
 			return;
 		}
 		if (loaded) return;
+		if (store.get(historyExcludedIdsAtom) === null) {
+			// Finished rows can stay visible in this session, but don't backfill
+			// them into saved history. Active downloads can still finish and save.
+			const finishedIds = store
+				.get(downloadActivityAtom)
+				.filter((entry) => entry.status !== "downloading")
+				.map((entry) => entry.id);
+			store.set(historyExcludedIdsAtom, new Set(finishedIds));
+			setLoaded(true);
+			return;
+		}
 		try {
 			const saved = readDownloadHistory(
 				localStorage.getItem(DOWNLOAD_HISTORY_KEY),
@@ -84,19 +102,35 @@ export function useDownloadActivityEvents() {
 			/* Storage is optional. */
 		}
 		setLoaded(true);
-	}, [isHydrated, settings.privacy.saveDownloadHistory, setEntries, loaded]);
+	}, [
+		isHydrated,
+		settings.privacy.saveDownloadHistory,
+		setEntries,
+		loaded,
+		store,
+	]);
 
 	useEffect(() => {
 		if (!isHydrated || !settings.privacy.saveDownloadHistory || !loaded) return;
 		try {
+			const excludedIds = store.get(historyExcludedIdsAtom);
+			if (excludedIds === null) return;
 			localStorage.setItem(
 				DOWNLOAD_HISTORY_KEY,
-				serializeDownloadHistory(entries),
+				serializeDownloadHistory(
+					entries.filter((entry) => !excludedIds.has(entry.id)),
+				),
 			);
 		} catch {
 			/* Storage may be full or unavailable; downloads continue normally. */
 		}
-	}, [entries, isHydrated, settings.privacy.saveDownloadHistory, loaded]);
+	}, [
+		entries,
+		isHydrated,
+		settings.privacy.saveDownloadHistory,
+		loaded,
+		store,
+	]);
 
 	useEffect(() => {
 		const onProgress = (payload?: { id?: string; percent?: number }) => {
