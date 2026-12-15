@@ -23,7 +23,8 @@ describe("electron-store persisted data compatibility", () => {
 		});
 		expect(store.get("refresh_token")).toBe("REFRESH-TOKEN-123");
 		expect(store.get("access_token")).toBe("ACCESS-éÿ-OK");
-	});
+		// The first electron-store import can download the Electron binary in CI.
+	}, 60_000);
 	it("still reads the plain settings store written by v8", async () => {
 		const { default: Store } = await import("electron-store");
 		const store = new Store({
